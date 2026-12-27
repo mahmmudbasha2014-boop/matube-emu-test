@@ -60,15 +60,18 @@ def dump(tag):
 
 def tap_text(pat):
     x = xml("tap")
-    m = re.search(r'text="([^"]*%s[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % pat, x)
-    if not m:
-        log("no node matching %r" % pat)
-        return False
-    cx = (int(m.group(2)) + int(m.group(4))) // 2
-    cy = (int(m.group(3)) + int(m.group(5))) // 2
-    log("tap text %r at %d,%d" % (m.group(1), cx, cy))
-    adb("shell input tap %d %d" % (cx, cy))
-    return True
+    for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+        t = m.group(1)
+        if not t.strip():
+            continue
+        if re.search(pat, t):
+            cx = (int(m.group(2)) + int(m.group(4))) // 2
+            cy = (int(m.group(3)) + int(m.group(5))) // 2
+            log("tap text %r at %d,%d" % (t, cx, cy))
+            adb("shell input tap %d %d" % (cx, cy))
+            return True
+    log("no node matching %r" % pat)
+    return False
 
 
 def shot(tag):
@@ -105,6 +108,9 @@ def main():
     time.sleep(3)
     texts = dump("m1-settings-dark")
     log("settings opened: %s" % any("الإعدادات" in t for t in texts))
+    tap_text("^المظهر$")          # the theme chips live under the المظهر category
+    time.sleep(3)
+    dump("m1-appearance")
     tap_text("^فاتح$")
     time.sleep(5)
 
