@@ -111,6 +111,28 @@ def clear_dialog(n=3):
         time.sleep(3)
 
 
+def ready(tag):
+    """Clear dialogs until OpenTubeX is the screen in front; return its nodes."""
+    for i in range(4):
+        clear_dialog(1)
+        nodes = dump("%s-ready%d" % (tag, i))
+        texts = " ".join((x["text"] or "") + " " + (x["desc"] or "") for x in nodes)
+        if "OpenTubeX" in texts:
+            return nodes
+        time.sleep(4)
+    return nodes
+
+
+def tap_and_check(tag, x, y, marker):
+    log("tap", tag, x, y)
+    adb("shell input tap %d %d" % (x, y))
+    time.sleep(9)
+    nodes = dump(tag + "-after")
+    texts = " ".join((n["text"] or "") + " " + (n["desc"] or "") for n in nodes)
+    log(tag, "opened:" , marker.lower() in texts.lower())
+    return nodes
+
+
 def main():
     adb("wait-for-device", 400)
     for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
@@ -140,9 +162,8 @@ def main():
     shot("b0-home")
 
     # settings: the gear in the top bar
-    nodes = dump("c0-before-settings")
-    adb("shell input tap 696 218")   # Settings in the top bar
-    time.sleep(9)
+    ready("c0")
+    tap_and_check("d1-settings", 696, 218, "settings")
     clear_dialog()
     shot("d1-settings")
     dump("d1-settings")
@@ -150,16 +171,14 @@ def main():
     # subscriptions: bottom navigation, second item
     adb("shell am start -W -n %s/.MainActivity" % PKG, 120)
     time.sleep(10)
-    nodes = dump("e0-home")
-    adb("shell input tap 325 2193")   # Subscriptions in the bottom navigation
-    time.sleep(10)
+    ready("e0")
+    tap_and_check("d2-subscriptions", 325, 2193, "subscriptions")
     clear_dialog()
     shot("d2-subscriptions")
     dump("d2-subscriptions")
 
     # playlists: bottom navigation, third item
-    adb("shell input tap 540 2193")   # Playlists in the bottom navigation
-    time.sleep(10)
+    tap_and_check("d3-playlists", 540, 2193, "playlists")
     clear_dialog()
     shot("d3-playlists")
     dump("d3-playlists")
