@@ -1,3 +1,3 @@
-player first, and a fresh start before each screen
+no watch page: it takes the emulator down
 
-Settings was captured, but the taps after it stayed inside settings and the player shots came back empty because the device was unresponsive by then. The player is now captured first, and each remaining screen starts from a freshly launched app.
+Every screenshot after the watch deeplink came back 0 bytes - starting a YouTube video in the WebView makes the device unresponsive within seconds. Subscriptions and playlists are taken first, each from a freshly launched app, and settings last because it is already captured.
