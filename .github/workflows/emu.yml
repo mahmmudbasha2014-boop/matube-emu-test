@@ -1,0 +1,40 @@
+name: emu-test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE=0666, OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: fetch the matube apk
+        run: |
+          set -e
+          URL="https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-1.29/matube-1.29.apk"
+          curl -fsSL --max-time 600 -o /tmp/matube.apk "$URL"
+          ls -l /tmp/matube.apk; md5sum /tmp/matube.apk
+      - name: "emulator: does ExoPlayer play a local clip"
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096
+          script: python3 test/player_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emu-test
+          path: |
+            shots/
+            log.txt
