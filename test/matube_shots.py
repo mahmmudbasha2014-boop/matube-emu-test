@@ -121,8 +121,16 @@ def main():
     for line in prefs.splitlines():
         if "theme" in line.lower() or "accent" in line.lower():
             log("prefs:", line.strip())
-    shot("m1-settings")
+    # matube's in-app theme switch leaves the content panes on the old colours until the process
+    # restarts (found in run 52102035575), so restart the app and reopen settings for the shot.
+    adb("shell am force-stop " + PKG)
+    time.sleep(2)
+    adb("shell am start -n %s/.Main" % PKG)
+    time.sleep(9)
+    adb("shell input tap 168 222")
+    time.sleep(3)
     dump("m1-settings")
+    shot("m1-settings")
 
     page("m3-playlists", NAV["playlists"], ["محمّلة", "مفيش قوايم لسه", "استكمال الموقوف"])
     page("m2-subs", NAV["subs"], ["متابعاتك", "لسه مش متابع"])

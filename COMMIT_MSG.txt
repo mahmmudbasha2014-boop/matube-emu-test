@@ -1,1 +1,1 @@
-matube shots: tap المظهر then فاتح (chips are inside the category)
+matube shots: restart after theme switch (content panes stayed dark)
