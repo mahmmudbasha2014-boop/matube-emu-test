@@ -1,3 +1,3 @@
-photograph the four missing OpenTubeX screens
+api 35 for the OpenTubeX screens
 
-Settings, subscriptions, playlists and the player, on the emulator that already ran OpenTubeX: the app boots, the wizard is skipped, and each screen is tapped by label with a coordinate fallback. Every screen keeps its uiautomator dump next to the shot so an unlabelled picture is still traceable.
+The api 33 image ships WebView 109 and OpenTubeX refuses it: 'Android System WebView 109 is too old'. The api 35 image is the one that ran the app earlier, so the four screens are photographed there.
