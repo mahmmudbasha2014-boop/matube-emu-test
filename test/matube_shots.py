@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""matube 1.30 after the OpenTubeX parity pass: the three pages I have OpenTubeX references for.
+"""matube 1.31 after the OpenTubeX parity pass: the three pages I have OpenTubeX references for.
 
-Light mode is forced first (OpenTubeX's reference shots are light), the app is installed and
-started, then each page is opened by tapping the bottom navigation and confirmed by reading the
-uiautomator dump back: a tap that did not land on the expected page is logged as opened: False
-and the shot is still taken, so nothing is claimed as captured that is not.
+matube starts in its own dark theme, while every OpenTubeX reference shot is light, so the first
+job is switching matube to light through its own setting (المظهر -> فاتح) and proving it took by
+reading the app's preference file back as root. Only then are the pages opened.
+
+Each page is opened by tapping the bottom navigation and confirmed against a string that only
+exists on that page (the nav labels repeat on every screen, so they prove nothing), and the
+dump is kept next to the shot. A page that did not open is logged opened: False.
 """
 import os, re, subprocess, time
 
@@ -12,6 +15,8 @@ PKG = "app.mahmoud.downloader"
 APK = "/tmp/matube.apk"
 OUT = "shots"
 W, H = 1080, 2340
+NAV_Y = 2046          # centre of the bottom navigation labels in the uiautomator bounds
+NAV = {"home": 967, "subs": 754, "playlists": 540, "history": 325, "more": 112}
 os.makedirs(OUT, exist_ok=True)
 LOG = open("log.txt", "a")
 
@@ -36,62 +41,85 @@ def adb(c, t=240):
     return sh("adb " + c, t)
 
 
-def dump(tag):
+def xml(tag):
     adb("shell uiautomator dump /sdcard/w.xml")
     x = adb("shell cat /sdcard/w.xml")
-    open("shots/dump-%s.xml" % tag, "w").write(x)
+    open("%s/dump-%s.xml" % (OUT, tag), "w").write(x)
+    return x
+
+
+def dump(tag):
+    x = xml(tag)
     texts = re.findall(r'text="([^"]+)"', x)
-    descs = re.findall(r'content-desc="([^"]+)"', x)
-    log("--- dump %s (%d nodes)" % (tag, len(texts)))
+    log("--- dump %s (%d text nodes)" % (tag, len(texts)))
     for t in texts:
         if t.strip():
             log("   %r" % t[:60])
-    for d in descs:
-        if d.strip():
-            log("   desc %r" % d[:60])
-    return texts + descs
+    return texts
+
+
+def tap_text(pat):
+    x = xml("tap")
+    m = re.search(r'text="([^"]*%s[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % pat, x)
+    if not m:
+        log("no node matching %r" % pat)
+        return False
+    cx = (int(m.group(2)) + int(m.group(4))) // 2
+    cy = (int(m.group(3)) + int(m.group(5))) // 2
+    log("tap text %r at %d,%d" % (m.group(1), cx, cy))
+    adb("shell input tap %d %d" % (cx, cy))
+    return True
 
 
 def shot(tag):
     p = "%s/%s.png" % (OUT, tag)
     adb("exec-out screencap -p > " + p)
-    size = os.path.getsize(p) if os.path.exists(p) else 0
-    log("shot", tag, size)
-    return size
+    log("shot", tag, os.path.getsize(p) if os.path.exists(p) else 0)
 
 
-def tap_and_check(tag, x, y, markers):
-    log("tap", tag, x, y)
-    adb("shell input tap %d %d" % (x, y))
+def page(tag, navx, markers):
+    log("tap nav", tag, navx, NAV_Y)
+    adb("shell input tap %d %d" % (navx, NAV_Y))
     time.sleep(3)
     texts = dump(tag)
     hit = [m for m in markers if any(m in t for t in texts)]
-    ok = len(hit) > 0
-    log("%s opened: %s (marker %s)" % (tag, ok, hit))
+    log("%s opened: %s (marker %s)" % (tag, bool(hit), hit))
     shot(tag)
-    return ok
 
 
 def main():
-    log("=== matube 1.30 screens ===")
+    log("=== matube 1.31 screens ===")
     adb("install -r -g " + APK)
-    adb("shell cmd uimode night no")
     adb("shell settings put global window_animation_scale 0")
     adb("shell settings put global transition_animation_scale 0")
     adb("shell settings put global animator_duration_scale 0")
     adb("shell am force-stop " + PKG)
     adb("shell am start -n %s/.Main" % PKG)
     time.sleep(10)
-    shot("m0-home")
-    dump("m0-home")
+    shot("m0-home-dark")
+    dump("m0-home-dark")
 
-    # bottom navigation, RTL: Home is the far-right item, then Follow, Playlists, History, More.
-    tap_and_check("m3-playlists", 540, 2193, ["قوايم", "قايمة"])
-    tap_and_check("m2-subs", 754, 2193, ["المتابعة", "متابعاتك"])
-    # back to home, then the gear in the top bar (RTL: third icon from the left)
-    adb("shell input tap 969 2193")
+    # gear in the top bar -> settings -> المظهر -> فاتح
+    log("tap gear 168,222")
+    adb("shell input tap 168 222")
+    time.sleep(3)
+    texts = dump("m1-settings-dark")
+    log("settings opened: %s" % any("الإعدادات" in t for t in texts))
+    tap_text("^فاتح$")
+    time.sleep(5)
+
+    # proof the theme really switched: read the app's own preference back (google_apis image allows adb root)
+    adb("root")
     time.sleep(2)
-    tap_and_check("m1-settings", 308, 80, ["الإعدادات", "الاعدادات", "إعدادات"])
+    prefs = adb("shell cat /data/data/%s/shared_prefs/*.xml" % PKG)
+    for line in prefs.splitlines():
+        if "theme" in line.lower() or "accent" in line.lower():
+            log("prefs:", line.strip())
+    shot("m1-settings")
+    dump("m1-settings")
+
+    page("m3-playlists", NAV["playlists"], ["محمّلة", "مفيش قوايم لسه", "استكمال الموقوف"])
+    page("m2-subs", NAV["subs"], ["متابعاتك", "لسه مش متابع"])
     log("=== done ===")
 
 

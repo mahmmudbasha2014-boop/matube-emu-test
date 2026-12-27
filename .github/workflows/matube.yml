@@ -18,7 +18,7 @@ jobs:
       - name: fetch the matube apk
         run: |
           set -e
-          URL="https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-1.30/matube-1.30.apk"
+          URL="https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-1.31/matube-1.31.apk"
           curl -fsSL --max-time 600 -o /tmp/matube.apk "$URL"
           ls -l /tmp/matube.apk; md5sum /tmp/matube.apk
       - name: "emulator: matube screens after the 1.30 pass"
