@@ -1,3 +1,3 @@
-api 35 for the OpenTubeX screens
+dismiss the launcher ANR before every shot
 
-The api 33 image ships WebView 109 and OpenTubeX refuses it: 'Android System WebView 109 is too old'. The api 35 image is the one that ran the app earlier, so the four screens are photographed there.
+On api 35 the launcher ANRs and its dialog sat on top of all four shots: every dump was the same three nodes and the later screencaps came back empty. Each screen now clears the dialog first (tapping Wait) before it is photographed.

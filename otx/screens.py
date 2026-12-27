@@ -90,6 +90,27 @@ def tapxy(fx, fy, label):
     adb("shell input tap %d %d" % (int(W * fx), int(H * fy)))
 
 
+def clear_dialog(n=3):
+    """The api 35 image ANRs the launcher and its dialog covers everything: tap Wait until gone."""
+    for i in range(n):
+        nodes = dump("z%d-dialog" % i)
+        hit = None
+        for x in nodes:
+            t = (x["text"] or "")
+            if "isn't responding" in t or "not responding" in t:
+                hit = x
+                break
+        if hit is None:
+            return
+        log("ANR dialog on screen:", hit["text"][:40])
+        for x in nodes:
+            if (x["text"] or "").strip() in ("Wait", "Close app"):
+                log("tap", x["text"], x["cx"], x["cy"])
+                adb("shell input tap %d %d" % (x["cx"], x["cy"]))
+                break
+        time.sleep(3)
+
+
 def main():
     adb("wait-for-device", 400)
     for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
@@ -101,6 +122,7 @@ def main():
 
     log("start:", adb("shell am start -W -n %s/.MainActivity" % PKG, 180))
     time.sleep(14)
+    clear_dialog()
     nodes = dump("a0-first")
     if tap_text(nodes, r"start fresh|get started|continue"):
         time.sleep(8)
@@ -122,6 +144,7 @@ def main():
     if not tap_text(nodes, r"settings|إعدادات"):
         tapxy(0.645, 0.094, "gear")
     time.sleep(9)
+    clear_dialog()
     shot("d1-settings")
     dump("d1-settings")
 
@@ -132,6 +155,7 @@ def main():
     if not tap_text(nodes, r"^subs$|subscriptions|اشتراكات"):
         tapxy(0.30, 0.928, "subs")
     time.sleep(10)
+    clear_dialog()
     shot("d2-subscriptions")
     dump("d2-subscriptions")
 
@@ -139,6 +163,7 @@ def main():
     if not tap_text(nodes, r"playlists|قوايم"):
         tapxy(0.50, 0.928, "playlists")
     time.sleep(10)
+    clear_dialog()
     shot("d3-playlists")
     dump("d3-playlists")
 
@@ -148,6 +173,7 @@ def main():
     nodes = dump("f0-watch")
     tap_text(nodes, r"^play$|تشغيل")
     time.sleep(10)
+    clear_dialog()
     shot("d4-player")
     dump("d4-player")
     time.sleep(6)
