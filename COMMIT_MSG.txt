@@ -1,3 +1,3 @@
-emulator test runner for the matube APK
+fix the kvm udev rule
 
-Downloads the public matube-1.29.apk, boots api 31, starts the player as root on a local clip, and answers one question: does ExoPlayer draw frames where the platform player could not. No app source lives here - only this workflow and the test script.
+MODE=0666 was not quoted, so the rule the runner wrote was malformed and the emulator could not open /dev/kvm - it died before adb could connect (TCP 5554 refused).
