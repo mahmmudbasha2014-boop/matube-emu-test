@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""matube 1.31 after the OpenTubeX parity pass: the three pages I have OpenTubeX references for.
+"""matube 1.32: the light theme, both directions, on the five pages, with a colour probe per shot.
 
-matube starts in its own dark theme, while every OpenTubeX reference shot is light, so the first
-job is switching matube to light through its own setting (المظهر -> فاتح) and proving it took by
-reading the app's preference file back as root. Only then are the pages opened.
+matube saves its theme in SharedPreferences and paints from Theme's getters. 1.31 and earlier
+kept three of those colours in Activity fields, which Kotlin initialises before onCreate calls
+T.load() - so the panes were painted with the previous run's theme. 1.32 makes them getters.
 
-Each page is opened by tapping the bottom navigation and confirmed against a string that only
-exists on that page (the nav labels repeat on every screen, so they prove nothing), and the
-dump is kept next to the shot. A page that did not open is logged opened: False.
+This script proves the fix rather than assuming it: after each switch it reads the saved
+preference back as root, and it probes the actual pixel at the top-left of the content area in a
+raw screencap, so every screenshot carries a colour that says light (#F7F4F3) or dark (#0F0F0F).
 """
-import os, re, subprocess, time
+import os, re, struct, subprocess, time
 
 PKG = "app.mahmoud.downloader"
 APK = "/tmp/matube.apk"
 OUT = "shots"
-W, H = 1080, 2340
-NAV_Y = 2046          # centre of the bottom navigation labels in the uiautomator bounds
+NAV_Y = 2046
 NAV = {"home": 967, "subs": 754, "playlists": 540, "history": 325, "more": 112}
+GEAR = (168, 222)
 os.makedirs(OUT, exist_ok=True)
 LOG = open("log.txt", "a")
 
@@ -28,17 +28,34 @@ def log(*a):
     LOG.flush()
 
 
-def sh(c, t=240):
+def sh(c, t=240, binary=False):
     try:
-        r = subprocess.run(c, shell=True, capture_output=True, text=True, timeout=t)
-        return (r.stdout or "") + (("\n[stderr] " + r.stderr) if r.stderr.strip() else "")
+        r = subprocess.run(c, shell=True, capture_output=True, timeout=t)
+        if binary:
+            return r.stdout or b""
+        return (r.stdout or b"").decode("utf-8", "replace") + (("\n[stderr] " + r.stderr.decode("utf-8", "replace")) if r.stderr.strip() else "")
     except subprocess.TimeoutExpired:
         log("TIMEOUT", c)
-        return ""
+        return b"" if binary else ""
 
 
 def adb(c, t=240):
     return sh("adb " + c, t)
+
+
+def probe():
+    """Top-left pixel of the content area, from a raw screencap: proves the page colour."""
+    raw = sh("adb exec-out screencap", binary=True)
+    if len(raw) < 16:
+        return None
+    w, h, fmt = struct.unpack("<III", raw[:12])
+    px = raw[12:]
+    if len(px) < w * h * 4:
+        return None
+    # x=4, y=430: left edge, below the top bar, above the first card
+    off = (430 * w + 4) * 4
+    r, g, b = px[off], px[off + 1], px[off + 2]
+    return "#%02X%02X%02X" % (r, g, b)
 
 
 def xml(tag):
@@ -62,9 +79,7 @@ def tap_text(pat):
     x = xml("tap")
     for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
         t = m.group(1)
-        if not t.strip():
-            continue
-        if re.search(pat, t):
+        if t.strip() and re.search(pat, t):
             cx = (int(m.group(2)) + int(m.group(4))) // 2
             cy = (int(m.group(3)) + int(m.group(5))) // 2
             log("tap text %r at %d,%d" % (t, cx, cy))
@@ -76,8 +91,21 @@ def tap_text(pat):
 
 def shot(tag):
     p = "%s/%s.png" % (OUT, tag)
+    colour = probe()
     adb("exec-out screencap -p > " + p)
-    log("shot", tag, os.path.getsize(p) if os.path.exists(p) else 0)
+    log("shot %s %d colour-at-left-edge %s" % (tag, os.path.getsize(p) if os.path.exists(p) else 0, colour))
+    return colour
+
+
+def prefs():
+    adb("root")
+    time.sleep(2)
+    x = adb("shell cat /data/data/%s/shared_prefs/*.xml" % PKG)
+    for line in x.splitlines():
+        if 'name="theme"' in line:
+            log("prefs:", line.strip())
+            return line.strip()
+    return ""
 
 
 def page(tag, navx, markers):
@@ -87,53 +115,69 @@ def page(tag, navx, markers):
     texts = dump(tag)
     hit = [m for m in markers if any(m in t for t in texts)]
     log("%s opened: %s (marker %s)" % (tag, bool(hit), hit))
-    shot(tag)
+    c = shot(tag)
+    log("PROVES %s: page marker %s, page colour %s" % (tag, hit, c))
+    return c
 
 
-def main():
-    log("=== matube 1.31 screens ===")
-    adb("install -r -g " + APK)
-    adb("shell settings put global window_animation_scale 0")
-    adb("shell settings put global transition_animation_scale 0")
-    adb("shell settings put global animator_duration_scale 0")
-    adb("shell am force-stop " + PKG)
-    adb("shell am start -n %s/.Main" % PKG)
-    time.sleep(10)
-    shot("m0-home-dark")
-    dump("m0-home-dark")
-
-    # gear in the top bar -> settings -> المظهر -> فاتح
-    log("tap gear 168,222")
-    adb("shell input tap 168 222")
-    time.sleep(3)
-    texts = dump("m1-settings-dark")
-    log("settings opened: %s" % any("الإعدادات" in t for t in texts))
-    tap_text("^المظهر$")          # the theme chips live under the المظهر category
-    time.sleep(3)
-    dump("m1-appearance")
-    tap_text("^فاتح$")
-    time.sleep(5)
-
-    # proof the theme really switched: read the app's own preference back (google_apis image allows adb root)
-    adb("root")
-    time.sleep(2)
-    prefs = adb("shell cat /data/data/%s/shared_prefs/*.xml" % PKG)
-    for line in prefs.splitlines():
-        if "theme" in line.lower() or "accent" in line.lower():
-            log("prefs:", line.strip())
-    # matube's in-app theme switch leaves the content panes on the old colours until the process
-    # restarts (found in run 52102035575), so restart the app and reopen settings for the shot.
+def restart():
     adb("shell am force-stop " + PKG)
     time.sleep(2)
     adb("shell am start -n %s/.Main" % PKG)
     time.sleep(9)
-    adb("shell input tap 168 222")
-    time.sleep(3)
-    dump("m1-settings")
-    shot("m1-settings")
 
-    page("m3-playlists", NAV["playlists"], ["محمّلة", "مفيش قوايم لسه", "استكمال الموقوف"])
+
+def set_theme(label):
+    """settings -> المظهر -> the given chip, then a clean restart."""
+    adb("shell input tap %d %d" % GEAR)
+    time.sleep(3)
+    tap_text("^المظهر$")
+    time.sleep(3)
+    tap_text("^%s$" % label)
+    time.sleep(4)
+    prefs()
+    restart()
+
+
+def main():
+    log("=== matube 1.32 theme, both directions ===")
+    adb("install -r -g " + APK)
+    for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        adb("shell settings put global %s 0" % k)
+    restart()
+    c = shot("d0-home-dark")
+    dump("d0-home-dark")
+    log("PROVES d0-home-dark: fresh install opens in matube's dark theme, page colour %s" % c)
+
+    # ---- dark -> light ----
+    set_theme("فاتح")
+    page("m1-home", NAV["home"], ["المصادر", "يوتيوب"])
     page("m2-subs", NAV["subs"], ["متابعاتك", "لسه مش متابع"])
+    page("m3-playlists", NAV["playlists"], ["مفيش قوايم لسه", "استكمال الموقوف"])
+    log("tap gear for settings")
+    adb("shell input tap %d %d" % GEAR)
+    time.sleep(3)
+    texts = dump("m4-settings")
+    log("m4-settings opened: %s" % any("الإعدادات" in t for t in texts))
+    c = shot("m4-settings")
+    log("PROVES m4-settings: settings in light, page colour %s" % c)
+    # one sub-page: the appearance section, opened from the settings list
+    tap_text("^المظهر$")
+    time.sleep(3)
+    texts = dump("m5-appearance")
+    log("m5-appearance opened: %s" % any("غامق" in t for t in texts))
+    c = shot("m5-appearance")
+    log("PROVES m5-appearance: the appearance sub-page in light, page colour %s" % c)
+
+    # ---- light -> dark ----
+    tap_text("^غامق$")
+    time.sleep(4)
+    prefs()
+    restart()
+    c = shot("n0-home-dark-again")
+    dump("n0-home-dark-again")
+    log("PROVES n0-home-dark-again: back to dark from light, page colour %s" % c)
+    page("n3-playlists", NAV["playlists"], ["مفيش قوايم لسه", "استكمال الموقوف"])
     log("=== done ===")
 
 

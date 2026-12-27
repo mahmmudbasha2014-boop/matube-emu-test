@@ -1,1 +1,1 @@
-matube shots: restart after theme switch (content panes stayed dark)
+matube 1.32: light theme both directions, five pages, colour probe per shot
