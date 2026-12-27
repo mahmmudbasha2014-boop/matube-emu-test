@@ -2,16 +2,18 @@
 """Does matube 1.29 (ExoPlayer) actually play a local clip?
 
 The player activity is exported=false, so it is started as root with the same extras Main uses.
-A 6 second 720x1280 clip is pushed into the app's own files dir (mode 666, chown to the app uid,
-restorecon so the SELinux label is app_data_file), then:
-  * the screen is read for the time counter,
-  * two shots 4s apart are compared byte for byte - identical files mean nothing was drawn,
-  * logcat is grepped for matube's own player lines (including "player: cannot play").
+The clip is committed in the repo (fixtures/clip.mp4, a 6s 720x1280 test pattern) - the runner
+image has no ffmpeg, and a missing source file is what killed the first attempt, so the file is
+pushed and then checked before anything is started.
+
+Then: read the counter off the screen, take two shots 4s apart and compare them byte for byte,
+and grep logcat for ExoPlayer and matube's own player lines.
 """
 import os, re, subprocess, time
 
 PKG = "app.mahmoud.downloader"
 APK = "/tmp/matube.apk"
+CLIP = "fixtures/clip.mp4"
 OUT = "shots"
 os.makedirs(OUT, exist_ok=True)
 LOG = open("log.txt", "a")
@@ -49,13 +51,6 @@ def shot(n):
     return False
 
 
-def make_clip(path):
-    subprocess.run(
-        "ffmpeg -y -f lavfi -i testsrc2=size=720x1280:rate=25 -f lavfi -i sine=frequency=440"
-        " -t 6 -c:v libx264 -preset veryfast -crf 30 -pix_fmt yuv420p -c:a aac -b:a 64k"
-        " -movflags +faststart " + path, shell=True, capture_output=True, timeout=300)
-
-
 def main():
     adb("wait-for-device", 400)
     for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
@@ -67,19 +62,25 @@ def main():
     log("whoami:", adb("shell whoami", 60).strip())
     log("install:", adb("install -r -g " + APK, 500))
     log("version:", adb("shell dumpsys package %s | grep -m1 versionCode" % PKG, 120).strip())
+    log("clip on disk:", os.path.getsize(CLIP) if os.path.exists(CLIP) else "MISSING")
 
     m = re.search(r"uid:(\d+)", adb("shell pm list packages -U | grep %s" % PKG, 120))
     uid = m.group(1) if m else ""
     log("uid:", uid)
 
-    make_clip("/tmp/clip.mp4")
     dest = "/data/data/%s/files/clip.mp4" % PKG
-    adb("push /tmp/clip.mp4 /data/local/tmp/clip.mp4", 180)
-    adb('shell "mkdir -p /data/data/%s/files && cp /data/local/tmp/clip.mp4 %s && chmod 660 %s"' % (PKG, dest, dest), 120)
+    log("push:", adb("push %s /data/local/tmp/clip.mp4" % CLIP, 180))
+    log("mkdir+cp:", adb('shell "mkdir -p /data/data/%s/files"' % PKG, 60))
+    log("cp:", adb('shell "cp /data/local/tmp/clip.mp4 %s"' % dest, 60))
+    log("chmod:", adb("shell chmod 660 %s" % dest, 60))
     if uid:
-        adb("shell chown %s:%s %s" % (uid, uid, dest), 120)
-    adb("shell restorecon %s" % dest, 60)
+        log("chown:", adb("shell chown %s:%s %s" % (uid, uid, dest), 60))
+    log("restorecon:", adb("shell restorecon %s" % dest, 60))
     log("file:", adb("shell ls -lZ %s" % dest, 60).strip())
+    if "No such file" in adb("shell ls %s" % dest, 60):
+        log("the clip is not on the device; stopping before the player")
+        log("done")
+        return
 
     adb("shell am force-stop " + PKG)
     adb("logcat -c", 60)
@@ -92,8 +93,8 @@ def main():
     a = open(os.path.join(OUT, "p1.png"), "rb").read()
     b = open(os.path.join(OUT, "p2.png"), "rb").read()
     log("frames moved:", a != b, "(%d vs %d bytes)" % (len(a), len(b)))
-    log("== matube player log ==")
-    log(adb("shell logcat -d | grep -iE 'matube|ExoPlayer|MediaCodec|cannot play' | tail -40", 120)[:4000])
+    log("== exoplayer + matube log ==")
+    log(adb("shell logcat -d | grep -iE 'ExoPlayer|MediaCodec|matube|cannot play' | tail -45", 120)[:4500])
     log("== crash ==")
     log(adb("logcat -d -b crash -t 60", 120)[:1500])
     log("done")
