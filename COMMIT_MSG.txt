@@ -1,3 +1,3 @@
-dismiss the launcher ANR before every shot
+tap the real coordinates the dump gave
 
-On api 35 the launcher ANRs and its dialog sat on top of all four shots: every dump was the same three nodes and the later screencaps came back empty. Each screen now clears the dialog first (tapping Wait) before it is photographed.
+The app was finally up (49 nodes: top bar Settings at 696,218 and the bottom navigation at y=2193), but the text matching tapped the wrong nodes and all three shots were the home screen. The taps are the dumped coordinates now.

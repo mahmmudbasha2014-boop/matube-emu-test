@@ -141,8 +141,7 @@ def main():
 
     # settings: the gear in the top bar
     nodes = dump("c0-before-settings")
-    if not tap_text(nodes, r"settings|إعدادات"):
-        tapxy(0.645, 0.094, "gear")
+    adb("shell input tap 696 218")   # Settings in the top bar
     time.sleep(9)
     clear_dialog()
     shot("d1-settings")
@@ -152,16 +151,14 @@ def main():
     adb("shell am start -W -n %s/.MainActivity" % PKG, 120)
     time.sleep(10)
     nodes = dump("e0-home")
-    if not tap_text(nodes, r"^subs$|subscriptions|اشتراكات"):
-        tapxy(0.30, 0.928, "subs")
+    adb("shell input tap 325 2193")   # Subscriptions in the bottom navigation
     time.sleep(10)
     clear_dialog()
     shot("d2-subscriptions")
     dump("d2-subscriptions")
 
     # playlists: bottom navigation, third item
-    if not tap_text(nodes, r"playlists|قوايم"):
-        tapxy(0.50, 0.928, "playlists")
+    adb("shell input tap 540 2193")   # Playlists in the bottom navigation
     time.sleep(10)
     clear_dialog()
     shot("d3-playlists")
