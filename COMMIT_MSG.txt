@@ -1,3 +1,1 @@
-no watch page: it takes the emulator down
-
-Every screenshot after the watch deeplink came back 0 bytes - starting a YouTube video in the WebView makes the device unresponsive within seconds. Subscriptions and playlists are taken first, each from a freshly launched app, and settings last because it is already captured.
+matube 1.30 shots: playlists, subs, settings on pixel_5 light
