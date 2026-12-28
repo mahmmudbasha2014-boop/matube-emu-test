@@ -136,19 +136,24 @@ def main():
     adb("shell input keyevent 4")  # back to home
     time.sleep(3)
 
-    # 5. search: look for an entry point in the bar or on the page
-    texts, descs, x = dump("s5-search-probe")
-    opened = tap_node(x, r"بحث|ابحث|search|Search")
-    if not opened:
-        # the top bar's icons carry no content-desc in this build: the magnifier sits at 384,219
-        log("no labelled search entry; tapping the magnifier at 384,219")
-        adb("shell input tap 384 219")
-        opened = "icon-at-384,219"
-    time.sleep(3)
-    texts2, descs2, _ = dump("s5-search")
+    # 5. search: the magnifier in the top bar calls show(9). The bar's icons carry no
+    # content-desc, so try the positions that the 1080-wide header puts them at and verify
+    # each attempt by looking for the search box itself (hint: ابحث أو الصق رابط).
+    opened = False
+    for (x, y) in ((384, 219), (344, 219), (424, 219), (384, 240), (384, 200)):
+        adb("shell input tap %d %d" % (x, y))
+        time.sleep(3)
+        probe = xml("s5-search-probe")
+        if "EditText" in probe or "ابحث أو الصق رابط" in probe:
+            log("search pane opened by tapping %d,%d" % (x, y))
+            opened = True
+            break
+        log("no search box after tapping %d,%d" % (x, y))
+    time.sleep(1)
+    texts2, descs2, x2 = dump("s5-search")
     shot("s5-search")
-    log("PROVES s5-search: opened=%s, markers=%s, descriptions=%s"
-        % (opened, [t for t in texts2 if re.search(r"بحث|ابحث|نتايج|نتائج", t)][:6], descs2[:6]))
+    log("PROVES s5-search: opened=%s, box=%s"
+        % (opened, "ابحث أو الصق رابط" in x2 or "EditText" in x2))
     adb("shell input keyevent 4")
     time.sleep(2)
 
