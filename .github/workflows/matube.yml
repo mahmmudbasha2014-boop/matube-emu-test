@@ -21,7 +21,7 @@ jobs:
           URL="https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-1.32/matube-1.32.apk"
           curl -fsSL --max-time 600 -o /tmp/matube.apk "$URL"
           ls -l /tmp/matube.apk; md5sum /tmp/matube.apk
-      - name: "emulator: matube screens after the 1.30 pass"
+      - name: "emulator: six screens plus a real clip through the player"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 31
@@ -30,7 +30,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096
-          script: python3 test/matube_shots.py
+          script: python3 test/six_screens.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
