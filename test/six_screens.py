@@ -139,6 +139,11 @@ def main():
     # 5. search: look for an entry point in the bar or on the page
     texts, descs, x = dump("s5-search-probe")
     opened = tap_node(x, r"بحث|ابحث|search|Search")
+    if not opened:
+        # the top bar's icons carry no content-desc in this build: the magnifier sits at 384,219
+        log("no labelled search entry; tapping the magnifier at 384,219")
+        adb("shell input tap 384 219")
+        opened = "icon-at-384,219"
     time.sleep(3)
     texts2, descs2, _ = dump("s5-search")
     shot("s5-search")
