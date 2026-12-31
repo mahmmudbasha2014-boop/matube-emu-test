@@ -9,7 +9,7 @@ say() { echo "[$(date -u +%H:%M:%S)] $*"; }
 adb wait-for-device
 adb root >/dev/null 2>&1; sleep 3; adb wait-for-device
 
-# 1. the build that crashed on his phone
+# 1. the 2.0 build as it shipped, the code his crash trace comes from
 say "install old"
 adb install -r /tmp/old.apk > "$OUT/1-install-old.txt" 2>&1; tail -2 "$OUT/1-install-old.txt"
 adb logcat -c

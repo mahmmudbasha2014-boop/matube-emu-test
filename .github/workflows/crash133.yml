@@ -16,7 +16,7 @@ jobs:
       - name: fetch the old crashing build and the new one
         run: |
           set -e
-          curl -fsSL --max-time 600 -o /tmp/old.apk https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-1.15/matube-1.15.apk
+          curl -fsSL --max-time 600 -o /tmp/old.apk https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-repro-2.0/matube-2.0-repro.apk
           curl -fsSL --max-time 600 -o /tmp/new.apk https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-1.33/matube-1.33.apk
           ls -l /tmp/old.apk /tmp/new.apk; md5sum /tmp/old.apk /tmp/new.apk
       - name: "emulator: old build crashes, 1.33 installs over it and opens"
